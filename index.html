@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathfinder 1e Harrower Tool</title>
+    <style>
+        :root {
+            --parchment: #f4e4bc;
+            --ink: #2c1e16;
+            --gold: #b8860b;
+            --border: #8b4513;
+            --bg: #1a1a1a;
+            --red-accent: #c62828; /* Deep red for No Match */
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--ink);
+            font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            font-size: 1.15rem; 
+        }
+
+        .container {
+            background-color: var(--parchment);
+            width: 100%;
+            max-width: 950px;
+            padding: 30px;
+            border: 8px double var(--border);
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+            border-radius: 5px;
+        }
+
+        h1 { text-align: center; border-bottom: 3px solid var(--border); padding-bottom: 15px; margin-top: 0; font-size: 2.4rem; }
+        
+        .tabs { display: flex; justify-content: center; gap: 15px; margin-bottom: 25px; }
+        .tab-btn { background: var(--border); color: white; border: none; padding: 12px 25px; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 1.1rem; }
+        .tab-btn.active { background: var(--gold); box-shadow: inset 0 0 10px rgba(0,0,0,0.3); }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+            background: rgba(0,0,0,0.07);
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        label { font-weight: bold; display: block; margin-bottom: 8px; font-size: 1.2rem; }
+        select, input, button { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 5px; background: white; font-family: inherit; font-size: 1.1rem; }
+
+        button.primary {
+            background-color: var(--border);
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            margin-top: 10px;
+            font-size: 1.3rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        button.primary:hover { background-color: var(--gold); }
+
+        /* --- 3x3 SPREAD STYLES --- */
+        .spread-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 25px;
+        }
+        .spread-cell {
+            aspect-ratio: 2/3;
+            border: 3px dashed var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 10px;
+            background: rgba(255,255,255,0.25);
+            transition: 0.3s;
+        }
+        .card-active {
+            background: white;
+            border: 3px solid var(--border);
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+        }
+        .spread-card-name { 
+            font-weight: 900; 
+            font-size: 1.5rem; 
+            color: var(--ink);
+            line-height: 1.1;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        .spread-card-details { 
+            font-style: italic; 
+            font-size: 1rem; 
+            color: #444;
+            margin-bottom: 8px;
+            line-height: 1.3;
+        }
+
+        /* --- CASTING LOG STYLES --- */
+        #log { margin-top: 25px; border-top: 3px solid var(--border); padding-top: 15px; }
+        .card-result {
+            background: rgba(255,255,255,0.6);
+            margin-bottom: 15px;
+            padding: 20px;
+            border-left: 10px solid var(--border);
+            font-size: 1.1rem;
+        }
+        
+        /* Match specific styles */
+        .true-match { border-left-color: var(--gold); background: #fffdf5; border-right: 1px solid var(--gold); }
+        .no-match { border-left-color: var(--red-accent); background: #fff5f5; }
+        
+        .match-badge { font-weight: bold; text-transform: uppercase; font-size: 0.9rem; padding: 4px 10px; border-radius: 5px; color: white; display: inline-block; margin: 8px 0; }
+        
+        .tm-text { color: #856404; font-weight: bold; font-size: 1.1rem; margin-top: 10px; border-top: 1px dashed var(--gold); padding-top: 5px; }
+        .nm-text { color: var(--red-accent); font-weight: bold; font-size: 1.1rem; margin-top: 10px; border-top: 1px dashed var(--red-accent); padding-top: 5px; }
+
+        .card-name-title { font-weight: bold; font-size: 1.6rem; display: block; color: var(--border); margin-bottom: 5px; }
+        .kv-row { margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>The Harrow Deck</h1>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('casting')">Harrow Casting</button>
+        <button class="tab-btn" onclick="switchTab('spread')">3x3 Spread</button>
+    </div>
+
+    <div class="controls">
+        <div>
+            <label>Caster Alignment</label>
+            <select id="casterAlign">
+                <option>Lawful Good</option><option>Neutral Good</option><option>Chaotic Good</option>
+                <option>Lawful Neutral</option><option selected>True Neutral</option><option>Chaotic Neutral</option>
+                <option>Lawful Evil</option><option>Neutral Evil</option><option>Chaotic Evil</option>
+            </select>
+        </div>
+        <div id="drawInputGroup">
+            <label>Cards to Draw</label>
+            <input type="number" id="drawCount" value="3" min="1" max="54">
+        </div>
+    </div>
+
+    <button class="primary" id="actionBtn" onclick="runMainAction()">Perform Harrow Casting</button>
+    <button onclick="resetDeck()" style="background: none; border: none; text-decoration: underline; color: var(--border); margin-top: 10px; cursor: pointer; font-size: 1rem;">Reshuffle & Clear Deck</button>
+
+    <div id="deckStatus" style="font-size: 1rem; margin-top: 15px; text-align: center; font-weight: bold;">Cards in Deck: 54</div>
+
+    <div id="viewContainer">
+        <div id="log"></div>
+        <div id="spreadGrid" class="spread-grid" style="display:none;">
+            <div class="spread-cell" data-pos="Lawful Good">LG</div>
+            <div class="spread-cell" data-pos="Neutral Good">NG</div>
+            <div class="spread-cell" data-pos="Chaotic Good">CG</div>
+            <div class="spread-cell" data-pos="Lawful Neutral">LN</div>
+            <div class="spread-cell" data-pos="True Neutral">TN</div>
+            <div class="spread-cell" data-pos="Chaotic Neutral">CN</div>
+            <div class="spread-cell" data-pos="Lawful Evil">LE</div>
+            <div class="spread-cell" data-pos="Neutral Evil">NE</div>
+            <div class="spread-cell" data-pos="Chaotic Evil">CE</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // DATA MAPPING
+    const HARROW_DATA = {
+        "Strength": {
+            "Lawful Good": "The Paladin", "Neutral Good": "The Keep", "Chaotic Good": "The Big Sky",
+            "Lawful Neutral": "The Forge", "True Neutral": "The Bear", "Chaotic Neutral": "The Uprising",
+            "Lawful Evil": "The Fiend", "Neutral Evil": "The Beating", "Chaotic Evil": "The Cyclone"
+        },
+        "Dexterity": {
+            "Lawful Good": "The Dance", "Neutral Good": "The Cricket", "Chaotic Good": "The Juggler",
+            "Lawful Neutral": "The Locksmith", "True Neutral": "The Peacock", "Chaotic Neutral": "The Rabbit Prince",
+            "Lawful Evil": "The Avalanche", "Neutral Evil": "The Crows", "Chaotic Evil": "The Demon's Lantern"
+        },
+        "Constitution": {
+            "Lawful Good": "The Trumpet", "Neutral Good": "The Survivor", "Chaotic Good": "The Desert",
+            "Lawful Neutral": "The Brass Dwarf", "True Neutral": "The Teamster", "Chaotic Neutral": "The Mountain Man",
+            "Lawful Evil": "The Tangled Briar", "Neutral Evil": "The Sickness", "Chaotic Evil": "The Waxworks"
+        },
+        "Intelligence": {
+            "Lawful Good": "The Hidden Truth", "Neutral Good": "The Wanderer", "Chaotic Good": "The Joke",
+            "Lawful Neutral": "The Inquisitor", "True Neutral": "The Trader", "Chaotic Neutral": "The Vision",
+            "Lawful Evil": "The Rakshasa", "Neutral Evil": "The Fool", "Chaotic Evil": "The Snakebite"
+        },
+        "Wisdom": {
+            "Lawful Good": "The Winged Serpent", "Neutral Good": "The Midwife", "Chaotic Good": "The Publican",
+            "Lawful Neutral": "The Queen Mother", "True Neutral": "The Owl", "Chaotic Neutral": "The Carnival",
+            "Lawful Evil": "The Eclipse", "Neutral Evil": "The Silent Hag", "Chaotic Evil": "The Lost"
+        },
+        "Charisma": {
+            "Lawful Good": "The Empty Throne", "Neutral Good": "The Theater", "Chaotic Good": "The Unicorn",
+            "Lawful Neutral": "The Marriage", "True Neutral": "The Twin", "Chaotic Neutral": "The Courtesan",
+            "Lawful Evil": "The Tyrant", "Neutral Evil": "The Betrayal", "Chaotic Evil": "The Liar"
+        }
+    };
+
+    const SUIT_DISPLAY = {
+        "Strength": "Hammer (Strength)",
+        "Dexterity": "Key (Dexterity)",
+        "Constitution": "Shield (Constitution)",
+        "Intelligence": "Book (Intelligence)",
+        "Wisdom": "Star (Wisdom)",
+        "Charisma": "Crown (Charisma)"
+    };
+
+    const EFFECTS = {
+        "Strength": "+1 damage per die of the spell.",
+        "Dexterity": "+1 enhancement bonus to CL checks vs SR.",
+        "Constitution": "Spell takes effect at +1 Caster Level.",
+        "Intelligence": "+1 to the spell's save DC.",
+        "Wisdom": "+2 bonus on Concentration checks.",
+        "Charisma": "+1 round to the duration."
+    };
+
+    let deck = [];
+    let activeTab = 'casting';
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        document.getElementById('log').style.display = tab === 'casting' ? 'block' : 'none';
+        document.getElementById('spreadGrid').style.display = tab === 'spread' ? 'grid' : 'none';
+        document.getElementById('drawInputGroup').style.visibility = tab === 'casting' ? 'visible' : 'hidden';
+        document.getElementById('actionBtn').innerText = tab === 'casting' ? 'Perform Harrow Casting' : 'Deal 3x3 Spread';
+    }
+
+    function resetDeck() {
+        deck = [];
+        for (let suit in HARROW_DATA) {
+            for (let align in HARROW_DATA[suit]) {
+                deck.push({ name: HARROW_DATA[suit][align], suit: suit, align: align });
+            }
+        }
+        shuffle(deck);
+        document.getElementById('log').innerHTML = "<em>Deck reshuffled. Choose your draw.</em>";
+        document.querySelectorAll('.spread-cell').forEach(c => {
+            c.classList.remove('card-active');
+            c.style.borderColor = "var(--border)";
+            c.style.boxShadow = "none";
+            c.innerHTML = c.dataset.pos.split(' ').map(x => x[0]).join('');
+        });
+        updateStatus();
+    }
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function updateStatus() {
+        document.getElementById('deckStatus').innerText = `Cards in Deck: ${deck.length}`;
+    }
+
+    function checkMatch(caster, card) {
+        if (caster === card) return "TRUE MATCH";
+        const cP = caster === "True Neutral" ? ["Neutral"] : caster.split(" ");
+        const kP = card === "True Neutral" ? ["Neutral"] : card.split(" ");
+        return cP.some(p => kP.includes(p)) ? "Partial Match" : "No Match";
+    }
+
+    function runMainAction() {
+        if (activeTab === 'casting') {
+            const count = parseInt(document.getElementById('drawCount').value);
+            const caster = document.getElementById('casterAlign').value;
+            const log = document.getElementById('log');
+            if (deck.length < count) { alert("Reshuffle the deck!"); return; }
+            log.innerHTML = "";
+            
+            for (let i = 0; i < count; i++) {
+                const card = deck.pop();
+                const match = checkMatch(caster, card.align);
+                
+                let resultClass = "";
+                let badgeColor = "#555"; // Default grey
+                let bonusText = "";
+
+                if (match === "TRUE MATCH") {
+                    resultClass = "true-match";
+                    badgeColor = "var(--gold)";
+                    bonusText = '<div class="tm-text">✧ HARROWER BONUS: ALL BENEFITS DOUBLED ✧</div>';
+                } else if (match === "No Match") {
+                    resultClass = "no-match";
+                    badgeColor = "var(--red-accent)";
+                    bonusText = '<div class="nm-text">✧ NO BONUS: The harrower gains no benefit from this card. ✧</div>';
+                } else {
+                    // Partial match
+                    badgeColor = "#506d84"; // Blue-greyish for partial
+                }
+
+                log.innerHTML += `
+                    <div class="card-result ${resultClass}">
+                        <span class="card-name-title">${card.name.toUpperCase()}</span>
+                        <div class="kv-row"><strong>Suit:</strong> ${SUIT_DISPLAY[card.suit]}</div>
+                        <div class="kv-row"><strong>Card Alignment:</strong> ${card.align}</div>
+                        <span class="match-badge" style="background:${badgeColor}">${match}</span>
+                        <div style="margin-top:10px"><strong>Modifier:</strong> ${EFFECTS[card.suit]}</div>
+                        ${bonusText}
+                    </div>`;
+            }
+        } else {
+            // 3x3 SPREAD LOGIC
+            if (deck.length < 9) resetDeck();
+            document.querySelectorAll('.spread-cell').forEach(cell => {
+                const card = deck.pop();
+                const match = checkMatch(cell.dataset.pos, card.align);
+                
+                let badgeColor = "#888";
+                if (match === "TRUE MATCH") badgeColor = "var(--gold)";
+                else if (match === "No Match") badgeColor = "var(--red-accent)";
+                else badgeColor = "#506d84";
+
+                cell.className = "spread-cell card-active";
+                
+                // Set Border Colors based on Match
+                if (match === "TRUE MATCH") {
+                    cell.style.borderColor = "var(--gold)";
+                    cell.style.boxShadow = "0 0 15px var(--gold)";
+                } else if (match === "No Match") {
+                    cell.style.borderColor = "var(--red-accent)";
+                    cell.style.boxShadow = "5px 5px 15px rgba(198, 40, 40, 0.2)";
+                } else {
+                    cell.style.borderColor = "var(--border)";
+                    cell.style.boxShadow = "5px 5px 15px rgba(0,0,0,0.3)";
+                }
+
+                cell.innerHTML = `
+                    <div class="spread-card-name">${card.name}</div>
+                    <div class="spread-card-details">
+                        <div>${SUIT_DISPLAY[card.suit]}</div>
+                        <div>${card.align}</div>
+                    </div>
+                    <span class="match-badge" style="font-size:0.75rem; background:${badgeColor}">${match}</span>
+                `;
+            });
+        }
+        updateStatus();
+    }
+
+    resetDeck();
+</script>
+</body>
+</html>
